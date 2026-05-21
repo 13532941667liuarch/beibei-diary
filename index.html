@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="贝贝的身体日记">
+<meta name="theme-color" content="#FAF7F2">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>">
+<title>贝贝的身体日记</title>
+<style>
+:root {
+  --c-bleed: #E8618C;
+  --c-pain: #F39C12;
+  --c-symptom: #6C5CE7;
+  --c-med: #27AE60;
+  --c-bg: #FAF7F2;
+  --c-card: #FFFFFF;
+  --c-text: #2D3436;
+  --c-text2: #636E72;
+  --c-border: #E8E3DC;
+  --c-bubble-user: #E8618C;
+  --c-bubble-sys: #F0EDE8;
+  --nav-h: 56px;
+  --input-h: 56px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--c-bg);
+  color: var(--c-text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.app { display:flex; flex-direction:column; height:100dvh; }
+/* Header */
+.header {
+  position: sticky; top:0; z-index:100;
+  background: rgba(250,247,242,0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--c-border);
+}
+.header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+.header-actions { display:flex; gap:8px; }
+.icon-btn {
+  width: 36px; height: 36px; border-radius: 50%; border: none;
+  background: var(--c-card); color: var(--c-text2);
+  font-size: 18px; cursor: pointer; display: flex;
+  align-items: center; justify-content: center;
+  transition: all 0.15s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+.icon-btn:active { transform: scale(0.92); background: #f0f0f0; }
+
+/* Tabs */
+.tabs {
+  display: flex; padding: 8px 20px 0; gap: 4px;
+  background: var(--c-bg); position: sticky; top:56px; z-index:99;
+}
+.tab {
+  flex:1; padding: 10px 0; text-align: center; font-size: 15px;
+  font-weight: 500; color: var(--c-text2); cursor: pointer;
+  border-bottom: 2px solid transparent; transition: all 0.2s;
+}
+.tab.active { color: var(--c-bleed); border-bottom-color: var(--c-bleed); font-weight: 600; }
+
+/* Main content */
+.main { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+.page { display:none; }
+.page.active { display:flex; flex-direction:column; flex:1; overflow:hidden; }
+#page-record.active { display:flex; flex-direction:column; flex:1; overflow:hidden; }
+
+/* ===== RECORD PAGE ===== */
+.chat-area { flex:1; overflow-y:auto; padding:0 16px; display:flex; flex-direction:column; }
+.chat-area.center-welcome { justify-content:center; align-items:center; }
+
+/* Quick chips */
+.quick-chips {
+  display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px;
+  scrollbar-width: none; -ms-overflow-style: none; flex-shrink:0;
+}
+.quick-chips::-webkit-scrollbar { display:none; }
+.chip {
+  flex-shrink: 0; padding: 8px 14px; border-radius: 20px;
+  border: 1.5px solid var(--c-border); background: var(--c-card);
+  font-size: 14px; cursor: pointer; white-space: nowrap;
+  transition: all 0.15s; user-select: none; font-weight: 500;
+}
+.chip:active { transform: scale(0.95); border-color: var(--c-bleed); background: #FFF0F5; }
+.chip.bleed-chip:active { border-color: var(--c-bleed); background: #FFF0F5; }
+.chip.pain-chip:active { border-color: var(--c-pain); background: #FFF8ED; }
+.chip.med-chip:active { border-color: var(--c-med); background: #EDFFF5; }
+.chip.sym-chip:active { border-color: var(--c-symptom); background: #F3F0FF; }
+
+/* Chat bubbles */
+.msg-row { display:flex; flex-direction:column; gap:4px; animation: fadeUp 0.25s ease-out; }
+.msg-row.user { align-items:flex-end; }
+.msg-row.system { align-items:flex-start; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.msg-bubble {
+  max-width: 85%; padding: 10px 14px; border-radius: 18px;
+  font-size: 15px; line-height: 1.5; word-break: break-word;
+}
+.msg-row.user .msg-bubble {
+  background: var(--c-bubble-user); color: #FFF;
+  border-bottom-right-radius: 4px;
+}
+.msg-row.system .msg-bubble {
+  background: var(--c-bubble-sys); color: var(--c-text);
+  border-bottom-left-radius: 4px;
+}
+.msg-time { font-size: 11px; color: var(--c-text2); padding: 0 4px; }
+
+/* Record card (system) */
+.record-card { background: var(--c-card); border-radius: var(--radius); padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
+.record-card .card-header { display:flex; align-items:center; gap:6px; margin-bottom:10px; font-size:13px; color:var(--c-text2); }
+.record-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.tag {
+  display: inline-flex; align-items:center; gap:4px;
+  padding: 4px 10px; border-radius: 14px; font-size: 13px; font-weight: 500;
+}
+.tag-bleed { background: #FFF0F5; color: var(--c-bleed); }
+.tag-pain { background: #FFF8ED; color: var(--c-pain); }
+.tag-symptom { background: #F3F0FF; color: var(--c-symptom); }
+.tag-med { background: #EDFFF5; color: var(--c-med); }
+.tag-miss { background: #FFF0F0; color: #E74C3C; }
+.record-note { font-size:14px; color:var(--c-text2); line-height:1.5; }
+.card-actions { display:flex; gap:12px; margin-top:10px; padding-top:8px; border-top:1px solid var(--c-border); }
+.card-actions button {
+  background:none; border:none; font-size:13px; color:var(--c-text2);
+  cursor:pointer; padding:4px 0;
+}
+.card-actions button.del { color:#E74C3C; }
+
+/* Input bar */
+.input-bar {
+  position: sticky; bottom:0; z-index:100;
+  background: rgba(250,247,242,0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 8px 12px max(8px, var(--safe-bottom));
+  border-top: 1px solid var(--c-border);
+  display: flex; gap: 8px; align-items: center;
+  flex-shrink:0;
+}
+.input-bar input {
+  flex:1; padding: 10px 16px; border-radius: 22px; border: 1.5px solid var(--c-border);
+  font-size: 15px; background: var(--c-card); outline: none; transition: border 0.15s;
+}
+.input-bar input:focus { border-color: var(--c-bleed); }
+.send-btn {
+  width: 40px; height: 40px; border-radius: 50%; border: none;
+  background: var(--c-bleed); color: #FFF; font-size: 18px;
+  cursor: pointer; display:flex; align-items:center; justify-content:center;
+  flex-shrink: 0; transition: all 0.15s;
+}
+.send-btn:active { transform: scale(0.9); opacity: 0.85; }
+
+/* Welcome message */
+.welcome {
+  text-align: center; padding: 20px; color: var(--c-text2);
+}
+.welcome .emoji { font-size: 48px; margin-bottom: 12px; }
+.welcome h3 { font-size: 17px; margin-bottom: 8px; color: var(--c-text); }
+.welcome p { font-size: 14px; line-height: 1.6; }
+
+/* ===== REVIEW PAGE ===== */
+.review-area { padding: 16px 16px 30px; flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+
+/* Stats cards */
+.stats-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+.stat-card {
+  background: var(--c-card); border-radius: var(--radius); padding: 14px 16px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.stat-card .stat-label { font-size:12px; color:var(--c-text2); margin-bottom:4px; }
+.stat-card .stat-value { font-size:28px; font-weight:700; letter-spacing:-0.5px; }
+.stat-card .stat-sub { font-size:12px; color:var(--c-text2); margin-top:2px; }
+.stat-bleed .stat-value { color: var(--c-bleed); }
+.stat-pain .stat-value { color: var(--c-pain); }
+.stat-med .stat-value { color: var(--c-med); }
+.stat-days .stat-value { color: var(--c-symptom); }
+
+/* Pain mini chart */
+.pain-chart {
+  background: var(--c-card); border-radius: var(--radius); padding: 16px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04); margin-bottom:16px;
+}
+.pain-chart h4 { font-size:14px; color:var(--c-text2); margin-bottom:12px; font-weight:500; }
+.chart-bars { display:flex; align-items:flex-end; gap:3px; height:80px; }
+.chart-bar {
+  flex:1; border-radius: 3px 3px 0 0; min-width:6px;
+  transition: height 0.3s; position:relative;
+}
+.chart-bar.bleed-bar { background: var(--c-bleed); }
+.chart-bar.pain-bar { background: var(--c-pain); }
+.chart-bar.sym-bar { background: var(--c-symptom); }
+.chart-bar.med-bar { background: var(--c-med); }
+.chart-labels { display:flex; gap:3px; margin-top:4px; }
+.chart-label { flex:1; font-size:9px; color:var(--c-text2); text-align:center; min-width:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Date filter */
+.date-filter {
+  display:flex; gap:8px; align-items:center; margin-bottom:16px;
+}
+.date-filter select {
+  padding: 8px 12px; border-radius: var(--radius-sm); border: 1.5px solid var(--c-border);
+  font-size:14px; background:var(--c-card); color:var(--c-text); outline:none;
+}
+
+/* Timeline */
+.timeline { position:relative; padding-left:28px; }
+.timeline::before {
+  content:''; position:absolute; left:11px; top:8px; bottom:8px;
+  width:2px; background: var(--c-border);
+}
+.day-group { position:relative; margin-bottom:20px; }
+.day-dot {
+  position:absolute; left:-21px; top:6px;
+  width:12px; height:12px; border-radius:50%;
+  background: var(--c-bleed); border: 2px solid var(--c-bg); z-index:1;
+}
+.day-dot.no-bleed { background: var(--c-symptom); }
+.day-dot.med-only { background: var(--c-med); }
+.day-header { font-size:15px; font-weight:600; margin-bottom:10px; color:var(--c-text); }
+.day-entries { display:flex; flex-direction:column; gap:8px; }
+.entry-card {
+  background: var(--c-card); border-radius: var(--radius-sm); padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03); border-left: 3px solid transparent;
+}
+.entry-card.bleed-entry { border-left-color: var(--c-bleed); }
+.entry-card.pain-entry { border-left-color: var(--c-pain); }
+.entry-card.sym-entry { border-left-color: var(--c-symptom); }
+.entry-card.med-entry { border-left-color: var(--c-med); }
+.entry-time { font-size:12px; color:var(--c-text2); margin-bottom:4px; }
+.entry-tags { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px; }
+.entry-note { font-size:13px; color:var(--c-text); line-height:1.4; }
+
+/* Empty state */
+.empty-state {
+  text-align:center; padding:60px 20px; color:var(--c-text2);
+}
+.empty-state .emoji { font-size:48px; margin-bottom:12px; }
+.empty-state h3 { font-size:17px; margin-bottom:6px; color:var(--c-text); }
+
+/* Export panel */
+.export-panel {
+  background: var(--c-card); border-radius: var(--radius); padding: 16px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04); margin-top:16px;
+}
+.export-panel h4 { font-size:14px; color:var(--c-text2); margin-bottom:12px; font-weight:500; }
+.export-btns { display:flex; gap:8px; flex-wrap:wrap; }
+.export-btn {
+  flex:1; min-width:80px; padding: 10px 0; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--c-border); background: var(--c-card);
+  font-size:14px; cursor:pointer; text-align:center; transition: all 0.15s;
+}
+.export-btn:active { background: #f5f5f5; transform:scale(0.97); }
+.export-btn.import-btn { border-color: var(--c-symptom); color: var(--c-symptom); }
+
+/* Modal overlay */
+.modal-overlay {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4);
+  z-index:200; align-items:center; justify-content:center;
+}
+.modal-overlay.show { display:flex; }
+.modal {
+  background: var(--c-card); border-radius: var(--radius); padding: 20px;
+  width: 90%; max-width: 360px; max-height: 80vh; overflow-y:auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+}
+.modal h3 { font-size:17px; margin-bottom:16px; }
+.modal label { display:block; font-size:13px; color:var(--c-text2); margin-bottom:4px; }
+.modal select, .modal input[type=range], .modal textarea {
+  width:100%; padding:10px 12px; border-radius: var(--radius-sm);
+  border:1.5px solid var(--c-border); font-size:15px; margin-bottom:12px;
+  font-family: inherit;
+}
+.modal textarea { height:80px; resize:vertical; }
+.modal .range-row { display:flex; align-items:center; gap:8px; }
+.modal .range-row span { font-size:20px; font-weight:700; min-width:24px; text-align:center; }
+.modal-btns { display:flex; gap:8px; margin-top:8px; }
+.modal-btns button {
+  flex:1; padding:10px 0; border-radius: var(--radius-sm); border:none;
+  font-size:15px; font-weight:500; cursor:pointer;
+}
+.btn-primary { background:var(--c-bleed); color:#FFF; }
+.btn-secondary { background:var(--c-border); color:var(--c-text); }
+
+/* Toast */
+.toast {
+  position:fixed; bottom:80px; left:50%; transform:translateX(-50%);
+  background:rgba(0,0,0,0.8); color:#FFF; padding:10px 20px;
+  border-radius:20px; font-size:14px; z-index:300;
+  animation: toastIn 0.3s ease-out;
+  pointer-events:none;
+}
+@keyframes toastIn { from { opacity:0; transform:translateX(-50%) translateY(10px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+
+/* Import file input hidden */
+#importFile { display:none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <h1>🌸 贝贝的身体日记</h1>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="switchTab('record')" title="记录">💬</button>
+      <button class="icon-btn" onclick="switchTab('review')" title="回顾">📊</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Record Page -->
+    <div id="page-record" class="page active">
+      <div class="chat-area" id="chatArea">
+        <div class="welcome" id="welcomeMsg">
+          <div class="emoji">📝</div>
+          <h3>今天身体怎么样？</h3>
+          <p>像聊天一样告诉我吧<br>「今天出血不多，肚子有点疼，吃药了」</p>
+        </div>
+      </div>
+      <div class="quick-chips" id="quickChips">
+        <button class="chip bleed-chip" onclick="quickRecord('bleed')">🩸 出血</button>
+        <button class="chip pain-chip" onclick="quickRecord('pain')">😣 疼痛</button>
+        <button class="chip med-chip" onclick="quickRecord('med')">💊 已服药</button>
+        <button class="chip sym-chip" onclick="quickRecord('missed')">❌ 漏服</button>
+        <button class="chip sym-chip" onclick="quickRecord('fatigue')">😴 乏力</button>
+        <button class="chip sym-chip" onclick="quickRecord('headache')">🤕 头痛</button>
+        <button class="chip sym-chip" onclick="quickRecord('bloating')">🫃 腹胀</button>
+        <button class="chip sym-chip" onclick="quickRecord('mood')">😰 情绪</button>
+      </div>
+      <div class="input-bar">
+        <input type="text" id="chatInput" placeholder="说说今天的身体情况…" autocomplete="off">
+        <button class="send-btn" onclick="sendMessage()">↑</button>
+      </div>
+    </div>
+
+    <!-- Review Page -->
+    <div id="page-review" class="page">
+      <div class="review-area" id="reviewArea"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <h3>✏️ 编辑记录</h3>
+    <input type="hidden" id="editId">
+    <label>出血量</label>
+    <select id="editBleed">
+      <option value="">无出血</option>
+      <option value="spotting">点滴/褐色</option>
+      <option value="light">少量</option>
+      <option value="medium">中量</option>
+      <option value="heavy">大量</option>
+    </select>
+    <label>疼痛程度：<b id="painVal">0</b></label>
+    <div class="range-row">
+      <span>😊</span>
+      <input type="range" id="editPain" min="0" max="10" value="0" oninput="document.getElementById('painVal').textContent=this.value">
+      <span>😫</span>
+    </div>
+    <label>疼痛位置</label>
+    <select id="editPainLoc">
+      <option value="">无</option>
+      <option value="abdomen">小腹</option>
+      <option value="back">腰部</option>
+      <option value="head">头部</option>
+      <option value="other">其他</option>
+    </select>
+    <label>药物</label>
+    <select id="editMed">
+      <option value="">未记录</option>
+      <option value="taken">已服用地诺</option>
+      <option value="missed">漏服</option>
+    </select>
+    <label>备注</label>
+    <textarea id="editNote" placeholder="补充说明…"></textarea>
+    <div class="modal-btns">
+      <button class="btn-secondary" onclick="closeModal()">取消</button>
+      <button class="btn-primary" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" style="display:none"></div>
+<input type="file" id="importFile" accept=".json" onchange="importData(event)">
+
+<script>
+// ========== DATA MANAGER (with server sync) ==========
+const STORAGE_KEY = 'health_diary_entries';
+const SYNC_API = '/api/entries';
+
+let entries = [];
+let _syncTimer = null;
+let _lastServerHash = '';
+
+function loadLocal() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+  catch(e) { return []; }
+}
+function saveLocal(arr) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+}
+
+// Fetch from server, merge with local, deduplicate
+async function loadFromServer() {
+  try {
+    const resp = await fetch(SYNC_API);
+    const serverData = await resp.json();
+    if (!Array.isArray(serverData) || serverData.length === 0) return null;
+    const localData = loadLocal();
+    // Merge: server wins on same id, keep unique from both
+    const seen = new Set();
+    const merged = [];
+    [...serverData, ...localData].forEach(e => {
+      if (!seen.has(e.id)) { seen.add(e.id); merged.push(e); }
+    });
+    merged.sort((a,b) => b.timestamp.localeCompare(a.timestamp));
+    entries = merged;
+    saveLocal(entries);
+    return entries;
+  } catch(e) {
+    return null; // server unreachable → use local
+  }
+}
+
+// Push current entries to server
+let _syncPending = false;
+async function syncToServer() {
+  if (_syncPending) return;
+  _syncPending = true;
+  try {
+    const resp = await fetch(SYNC_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entries)
+    });
+    const result = await resp.json();
+    if (result.ok) _lastServerHash = String(entries.length);
+  } catch(e) { /* silent */ }
+  _syncPending = false;
+}
+
+// Debounced save: local immediately, server after short delay
+function saveEntries(arr) {
+  entries = arr;
+  saveLocal(arr);
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(syncToServer, 500);
+}
+
+function addEntry(entry) {
+  entry.id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  entry.createdAt = new Date().toISOString();
+  entries.unshift(entry);
+  saveEntries(entries);
+  return entry;
+}
+
+function updateEntry(id, updates) {
+  const idx = entries.findIndex(e => e.id === id);
+  if (idx === -1) return;
+  entries[idx] = { ...entries[idx], ...updates, updatedAt: new Date().toISOString() };
+  saveEntries(entries);
+}
+
+function deleteEntry(id) {
+  entries = entries.filter(e => e.id !== id);
+  saveEntries(entries);
+}
+
+// Poll server for remote changes every 5s (only if this tab is active)
+let _pollTimer = null;
+function startPolling() {
+  _pollTimer = setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const resp = await fetch(SYNC_API, { cache: 'no-store' });
+      const serverData = await resp.json();
+      if (!Array.isArray(serverData)) return;
+      const newHash = JSON.stringify(serverData.map(e => e.id).sort());
+      if (newHash !== _lastServerHash) {
+        _lastServerHash = newHash;
+        // Merge remote changes
+        const seen = new Set();
+        const merged = [];
+        [...serverData, ...entries].forEach(e => {
+          if (!seen.has(e.id)) { seen.add(e.id); merged.push(e); }
+        });
+        merged.sort((a,b) => b.timestamp.localeCompare(a.timestamp));
+        entries = merged;
+        saveLocal(entries);
+        refreshAll();
+      }
+    } catch(e) { /* silent */ }
+  }, 5000);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) loadFromServer().then(() => refreshAll());
+});
+
+// ========== NLP PARSER ==========
+function parseMessage(text) {
+  const t = text.toLowerCase();
+  const result = {
+    bleeding: { has: false, amount: null },
+    pain: { has: false, level: 0, location: null },
+    symptoms: [],
+    medication: { taken: false, missed: false },
+    note: text.trim(),
+    raw: text.trim()
+  };
+
+  // Bleeding detection
+  if (/血|月经|来事|来了|大姨妈|流血|出血/.test(t)) {
+    result.bleeding.has = true;
+    if (/大?量多|很多|汹涌|量大|特别多|太?多了|哗哗/.test(t)) result.bleeding.amount = 'heavy';
+    else if (/点滴|很少|不多|一点点|一丁点|少量|褐色|棕色/.test(t)) result.bleeding.amount = 'spotting';
+    else if (/量少|较少/.test(t)) result.bleeding.amount = 'light';
+    else if (/中等|中量/.test(t)) result.bleeding.amount = 'medium';
+    else result.bleeding.amount = 'medium'; // default
+  }
+
+  // Pain detection
+  if (/疼|痛|酸痛|胀痛|绞痛|抽痛/.test(t)) {
+    result.pain.has = true;
+    // Numeric pain level
+    const numMatch = t.match(/(\d+)\s*(?:分|级|度)/);
+    if (numMatch) result.pain.level = Math.min(10, Math.max(1, parseInt(numMatch[1])));
+    else if (/巨|剧|剧烈|特别|非常|超级|无比|很疼|很痛|太疼|要命|受不了/.test(t)) result.pain.level = 8;
+    else if (/有点|轻微|稍稍|隐隐|一点点|不太/.test(t)) result.pain.level = 3;
+    else result.pain.level = 5;
+
+    // Pain location
+    if (/小?肚子|小腹|腹部|下腹|子宫|盆腔/.test(t)) result.pain.location = 'abdomen';
+    else if (/腰|后背|背/.test(t)) result.pain.location = 'back';
+    else if (/头/.test(t)) result.pain.location = 'head';
+    else result.pain.location = 'other';
+  }
+
+  // Other symptoms
+  if (/累|困|乏力|没劲|疲惫|无力/.test(t)) result.symptoms.push('fatigue');
+  if (/头晕|眩晕|天旋地转/.test(t)) result.symptoms.push('dizziness');
+  if (/水肿|浮肿|肿了/.test(t)) result.symptoms.push('bloating');
+  if (/恶心|想吐|反胃|呕吐/.test(t)) result.symptoms.push('nausea');
+  if (/头疼|头痛/.test(t)) { result.symptoms.push('headache'); if (!result.pain.has) { result.pain.has = true; result.pain.level = 4; result.pain.location = 'head'; } }
+  if (/胀气|腹胀|肚子胀/.test(t)) result.symptoms.push('gas');
+  if (/情绪不好|心情差|烦躁|焦虑|抑郁|难过|崩溃|想哭/.test(t)) result.symptoms.push('mood');
+  if (/失眠|睡不着|睡眠|睡不好|醒得早/.test(t)) result.symptoms.push('insomnia');
+  if (/乳房|胸部胀|胸胀/.test(t)) result.symptoms.push('breast_tenderness');
+
+  // Medication
+  if (/吃了?药|已?服药|地诺|吃了/.test(t) && !/没吃|没服|忘了|漏/.test(t)) {
+    result.medication.taken = true;
+  }
+  if (/没吃药|忘了吃|漏服|没服|忘记吃药/.test(t)) {
+    result.medication.missed = true;
+    result.medication.taken = false;
+  }
+
+  return result;
+}
+
+// ========== QUICK RECORD ==========
+function quickRecord(type) {
+  const now = new Date();
+  const base = {
+    bleeding: { has: false, amount: null },
+    pain: { has: false, level: 0, location: null },
+    symptoms: [],
+    medication: { taken: false, missed: false },
+    note: '',
+    raw: '',
+    type: 'quick'
+  };
+
+  switch(type) {
+    case 'bleed':
+      showQuickBleed(now, base);
+      return;
+    case 'pain':
+      showQuickPain(now, base);
+      return;
+    case 'med':
+      base.medication.taken = true;
+      base.raw = '已服药';
+      base.note = '已服用地诺孕素';
+      saveQuickEntry(now, base);
+      return;
+    case 'missed':
+      base.medication.missed = true;
+      base.raw = '漏服药';
+      base.note = '漏服地诺孕素';
+      saveQuickEntry(now, base);
+      return;
+    case 'fatigue':
+      base.symptoms = ['fatigue'];
+      base.raw = '乏力';
+      base.note = '感觉乏力';
+      saveQuickEntry(now, base);
+      return;
+    case 'headache':
+      base.symptoms = ['headache'];
+      base.pain = { has: true, level: 4, location: 'head' };
+      base.raw = '头痛';
+      base.note = '头痛';
+      saveQuickEntry(now, base);
+      return;
+    case 'bloating':
+      base.symptoms = ['gas'];
+      base.raw = '腹胀';
+      base.note = '腹部胀气';
+      saveQuickEntry(now, base);
+      return;
+    case 'mood':
+      base.symptoms = ['mood'];
+      base.raw = '情绪不佳';
+      base.note = '情绪不佳';
+      saveQuickEntry(now, base);
+      return;
+  }
+}
+
+function showQuickBleed(now, base) {
+  // Show modal for bleed amount
+  document.getElementById('editId').value = 'new_bleed';
+  document.getElementById('editBleed').value = 'medium';
+  document.getElementById('editPain').value = base.pain.level;
+  document.getElementById('painVal').textContent = base.pain.level;
+  document.getElementById('editPainLoc').value = '';
+  document.getElementById('editMed').value = '';
+  document.getElementById('editNote').value = '';
+  document.getElementById('editModal').classList.add('show');
+  window._quickType = 'bleed';
+  window._quickBase = base;
+  window._quickNow = now;
+}
+
+function showQuickPain(now, base) {
+  document.getElementById('editId').value = 'new_pain';
+  document.getElementById('editBleed').value = '';
+  document.getElementById('editPain').value = 5;
+  document.getElementById('painVal').textContent = 5;
+  document.getElementById('editPainLoc').value = 'abdomen';
+  document.getElementById('editMed').value = '';
+  document.getElementById('editNote').value = '';
+  document.getElementById('editModal').classList.add('show');
+  window._quickType = 'pain';
+  window._quickBase = base;
+  window._quickNow = now;
+}
+
+function saveQuickEntry(now, data) {
+  const entry = {
+    ...data,
+    timestamp: now.toISOString(),
+    date: now.toISOString().slice(0,10),
+    time: now.toTimeString().slice(0,5)
+  };
+  addEntry(entry);
+  refreshAll();
+  showToast('已记录 ✅');
+}
+
+// ========== CHAT ==========
+function sendMessage() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  const now = new Date();
+  const parsed = parseMessage(text);
+
+  const entry = {
+    ...parsed,
+    timestamp: now.toISOString(),
+    date: now.toISOString().slice(0,10),
+    time: now.toTimeString().slice(0,5),
+    type: 'chat'
+  };
+
+  addEntry(entry);
+  refreshAll();
+  showToast('已记录 💬');
+}
+
+// Handle Enter key
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('chatInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); sendMessage(); }
+  });
+});
+
+// ========== RENDER: CHAT ==========
+function renderChat() {
+  const area = document.getElementById('chatArea');
+  const welcome = document.getElementById('welcomeMsg');
+  const today = new Date().toISOString().slice(0,10);
+  const todayEntries = entries.filter(e => e.date === today);
+
+  if (todayEntries.length === 0) {
+    welcome.style.display = 'block';
+    area.classList.add('center-welcome');
+    // Clear old messages but keep welcome
+    area.querySelectorAll('.msg-row').forEach(el => el.remove());
+    return;
+  }
+
+  welcome.style.display = 'none';
+  area.classList.remove('center-welcome');
+
+  // Render today's entries in reverse chronological (newest at bottom, like chat)
+  const existingIds = new Set();
+  area.querySelectorAll('.msg-row').forEach(el => {
+    const id = el.dataset.entryId;
+    if (id) existingIds.add(id);
+  });
+
+  // Only add new entries that aren't already rendered
+  const toRender = todayEntries.filter(e => !existingIds.has(e.id)).reverse();
+
+  toRender.forEach(entry => {
+    // User message bubble
+    if (entry.raw) {
+      const userRow = document.createElement('div');
+      userRow.className = 'msg-row user';
+      userRow.dataset.entryId = entry.id;
+      userRow.innerHTML = `
+        <div class="msg-bubble">${escapeHtml(entry.raw)}</div>
+        <div class="msg-time">${entry.time}</div>
+      `;
+      area.appendChild(userRow);
+    }
+
+    // System record card
+    const sysRow = document.createElement('div');
+    sysRow.className = 'msg-row system';
+    sysRow.dataset.entryId = entry.id;
+    sysRow.innerHTML = `
+      <div class="msg-time">${entry.time}</div>
+      ${buildRecordCardHTML(entry)}
+    `;
+    area.appendChild(sysRow);
+  });
+
+  // Scroll to bottom
+  area.scrollTop = area.scrollHeight;
+}
+
+function buildRecordCardHTML(entry) {
+  const tags = [];
+  if (entry.bleeding.has) {
+    const labels = { spotting: '点滴', light: '少量', medium: '中量', heavy: '大量' };
+    tags.push(`<span class="tag tag-bleed">🩸 出血·${labels[entry.bleeding.amount] || entry.bleeding.amount}</span>`);
+  }
+  if (entry.pain.has) {
+    const locLabels = { abdomen: '小腹', back: '腰部', head: '头部', other: '其他' };
+    const loc = entry.pain.location ? `·${locLabels[entry.pain.location] || entry.pain.location}` : '';
+    tags.push(`<span class="tag tag-pain">😣 疼痛·${entry.pain.level}分${loc}</span>`);
+  }
+  if (entry.symptoms && entry.symptoms.length > 0) {
+    const symLabels = { fatigue: '乏力', dizziness: '头晕', bloating: '浮肿', nausea: '恶心', headache: '头痛', gas: '腹胀', mood: '情绪', insomnia: '失眠', breast_tenderness: '胸胀' };
+    entry.symptoms.forEach(s => {
+      tags.push(`<span class="tag tag-symptom">🔹 ${symLabels[s] || s}</span>`);
+    });
+  }
+  if (entry.medication.taken) {
+    tags.push(`<span class="tag tag-med">💊 已服药</span>`);
+  }
+  if (entry.medication.missed) {
+    tags.push(`<span class="tag tag-miss">⚠️ 漏服药</span>`);
+  }
+
+  const noteHtml = entry.note && entry.note !== entry.raw
+    ? `<div class="record-note">${escapeHtml(entry.note)}</div>` : '';
+
+  return `
+    <div class="record-card">
+      <div class="card-header">📋 ${tags.length > 0 ? '已识别记录' : '已记录'}</div>
+      ${tags.length > 0 ? `<div class="record-tags">${tags.join('')}</div>` : ''}
+      ${noteHtml}
+      <div class="card-actions">
+        <button onclick="openEdit('${entry.id}')">✏️ 编辑</button>
+        <button class="del" onclick="confirmDelete('${entry.id}')">🗑 删除</button>
+      </div>
+    </div>
+  `;
+}
+
+// ========== RENDER: REVIEW ==========
+function renderReview() {
+  const area = document.getElementById('reviewArea');
+  if (!document.getElementById('page-review').classList.contains('active')) return;
+
+  if (entries.length === 0) {
+    area.innerHTML = `
+      <div class="empty-state">
+        <div class="emoji">📋</div>
+        <h3>还没有记录</h3>
+        <p>去「记录」页面添加第一条吧</p>
+      </div>
+    `;
+    return;
+  }
+
+  // Group by date
+  const grouped = {};
+  entries.forEach(e => {
+    if (!grouped[e.date]) grouped[e.date] = [];
+    grouped[e.date].push(e);
+  });
+
+  const dates = Object.keys(grouped).sort().reverse();
+  const totalDays = dates.length;
+
+  // Stats
+  const painEntries = entries.filter(e => e.pain.has);
+  const avgPain = painEntries.length > 0
+    ? (painEntries.reduce((s, e) => s + e.pain.level, 0) / painEntries.length).toFixed(1)
+    : '--';
+  const bleedDays = entries.filter(e => e.bleeding.has).length;
+  const medTotal = entries.filter(e => e.medication.taken || e.medication.missed).length;
+  const medTaken = entries.filter(e => e.medication.taken).length;
+  const medRate = medTotal > 0 ? Math.round(medTaken / medTotal * 100) : '--';
+
+  // Recent pain chart (last 14 days with entries)
+  const recentDates = [];
+  const now = new Date();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    recentDates.push(d.toISOString().slice(0,10));
+  }
+  const chartData = recentDates.map(d => {
+    const dayEntries = grouped[d] || [];
+    const maxPain = Math.max(0, ...dayEntries.map(e => e.pain.has ? e.pain.level : 0));
+    const hasBleed = dayEntries.some(e => e.bleeding.has);
+    const hasSym = dayEntries.some(e => e.symptoms && e.symptoms.length > 0);
+    const hasMed = dayEntries.some(e => e.medication.taken || e.medication.missed);
+    return { date: d, pain: maxPain, bleed: hasBleed, sym: hasSym, med: hasMed, entries: dayEntries.length };
+  });
+
+  const maxPainVal = Math.max(5, ...chartData.map(d => d.pain));
+  const chartBarsHTML = chartData.map(d => {
+    const h = maxPainVal > 0 ? Math.max(4, (d.pain / maxPainVal) * 70) : 0;
+    let cls = 'chart-bar';
+    if (d.bleed) cls += ' bleed-bar';
+    else if (d.pain > 0) cls += ' pain-bar';
+    else if (d.med) cls += ' med-bar';
+    else if (d.sym) cls += ' sym-bar';
+    else cls += ' sym-bar';
+    return `<div class="${cls}" style="height:${h}px" title="${d.date.slice(5)}: 疼痛${d.pain}分"></div>`;
+  }).join('');
+
+  const chartLabelsHTML = chartData.map(d =>
+    `<div class="chart-label">${d.date.slice(5)}</div>`
+  ).join('');
+
+  // Timeline
+  const timelineHTML = dates.map(date => {
+    const dayEntries = grouped[date].sort((a,b) => b.timestamp.localeCompare(a.timestamp));
+    const hasBleed = dayEntries.some(e => e.bleeding.has);
+    const hasMedOnly = dayEntries.every(e => !e.bleeding.has && !e.pain.has && (e.medication.taken || e.medication.missed));
+
+    let dotClass = 'day-dot';
+    if (!hasBleed && hasMedOnly) dotClass += ' med-only';
+    else if (!hasBleed) dotClass += ' no-bleed';
+
+    const dayOfWeek = ['日','一','二','三','四','五','六'][new Date(date).getDay()];
+
+    const entriesHTML = dayEntries.map(e => {
+      let entryClass = 'entry-card';
+      if (e.bleeding.has) entryClass += ' bleed-entry';
+      else if (e.pain.has) entryClass += ' pain-entry';
+      else if (e.symptoms && e.symptoms.length > 0) entryClass += ' sym-entry';
+      else entryClass += ' med-entry';
+
+      const symLabels = { fatigue: '乏力', dizziness: '头晕', bloating: '浮肿', nausea: '恶心', headache: '头痛', gas: '腹胀', mood: '情绪', insomnia: '失眠', breast_tenderness: '胸胀' };
+      const tagList = [];
+      if (e.bleeding.has) tagList.push(`<span class="tag tag-bleed">🩸</span>`);
+      if (e.pain.has) tagList.push(`<span class="tag tag-pain">😣${e.pain.level}</span>`);
+      if (e.medication.taken) tagList.push(`<span class="tag tag-med">💊</span>`);
+      if (e.medication.missed) tagList.push(`<span class="tag tag-miss">⚠️</span>`);
+      (e.symptoms || []).forEach(s => {
+        tagList.push(`<span class="tag tag-symptom">${symLabels[s] || s}</span>`);
+      });
+
+      return `
+        <div class="${entryClass}" onclick="openEdit('${e.id}')">
+          <div class="entry-time">${e.time}</div>
+          <div class="entry-tags">${tagList.join('')}</div>
+          ${e.note && e.note !== e.raw ? `<div class="entry-note">${escapeHtml(e.note)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="day-group">
+        <div class="${dotClass}"></div>
+        <div class="day-header">${date} 周${dayOfWeek} · ${dayEntries.length}条记录</div>
+        <div class="day-entries">${entriesHTML}</div>
+      </div>
+    `;
+  }).join('');
+
+  area.innerHTML = `
+    <div class="stats-row">
+      <div class="stat-card stat-bleed">
+        <div class="stat-label">🩸 出血天数</div>
+        <div class="stat-value">${bleedDays}</div>
+        <div class="stat-sub">共记录 ${totalDays} 天</div>
+      </div>
+      <div class="stat-card stat-pain">
+        <div class="stat-label">😣 平均疼痛</div>
+        <div class="stat-value">${avgPain}</div>
+        <div class="stat-sub">${painEntries.length} 次记录</div>
+      </div>
+      <div class="stat-card stat-med">
+        <div class="stat-label">💊 服药依从</div>
+        <div class="stat-value">${medRate === '--' ? '--' : medRate + '%'}</div>
+        <div class="stat-sub">${medTaken}/${medTotal} 次</div>
+      </div>
+      <div class="stat-card stat-days">
+        <div class="stat-label">📝 记录天数</div>
+        <div class="stat-value">${totalDays}</div>
+        <div class="stat-sub">共 ${entries.length} 条</div>
+      </div>
+    </div>
+
+    <div class="pain-chart">
+      <h4>📈 近14天疼痛趋势（柱高=疼痛程度，颜色=出血/疼痛/服药/症状）</h4>
+      <div style="position:relative;height:80px;margin-bottom:4px;">
+        <div style="position:absolute;bottom:0;left:0;right:0;display:flex;align-items:flex-end;gap:2px;">
+          ${chartBarsHTML}
+        </div>
+      </div>
+      <div class="chart-labels">${chartLabelsHTML}</div>
+    </div>
+
+    <div class="timeline">${timelineHTML}</div>
+
+    <div class="export-panel">
+      <h4>📦 数据导出</h4>
+      <div class="export-btns">
+        <button class="export-btn" onclick="exportCSV()">📊 导出 CSV</button>
+        <button class="export-btn" onclick="exportJSON()">📋 导出 JSON</button>
+        <button class="export-btn import-btn" onclick="document.getElementById('importFile').click()">📥 导入 JSON</button>
+        <button class="export-btn" onclick="confirmClearData()" style="color:#E74C3C;border-color:#E74C3C;">🗑 清空数据</button>
+      </div>
+    </div>
+  `;
+}
+
+// ========== EDIT / DELETE ==========
+function openEdit(id) {
+  const entry = entries.find(e => e.id === id);
+  if (!entry) return;
+
+  document.getElementById('editId').value = id;
+  document.getElementById('editBleed').value = entry.bleeding.has ? (entry.bleeding.amount || 'medium') : '';
+  document.getElementById('editPain').value = entry.pain.level || 0;
+  document.getElementById('painVal').textContent = entry.pain.level || 0;
+  document.getElementById('editPainLoc').value = entry.pain.location || '';
+  document.getElementById('editMed').value = entry.medication.taken ? 'taken' : (entry.medication.missed ? 'missed' : '');
+  document.getElementById('editNote').value = entry.note || '';
+  document.getElementById('editModal').classList.add('show');
+
+  window._quickType = null; // Not a quick record
+}
+
+function saveEdit() {
+  const id = document.getElementById('editId').value;
+  const bleedVal = document.getElementById('editBleed').value;
+  const painVal = parseInt(document.getElementById('editPain').value);
+  const painLocVal = document.getElementById('editPainLoc').value;
+  const medVal = document.getElementById('editMed').value;
+  const noteVal = document.getElementById('editNote').value.trim();
+
+  if (id === 'new_bleed' || id === 'new_pain') {
+    // Quick record via modal
+    const base = window._quickBase || {};
+    const now = window._quickNow || new Date();
+    if (id === 'new_bleed') {
+      base.bleeding = { has: !!bleedVal, amount: bleedVal || null };
+      base.raw = bleedVal ? `出血·${bleedVal}` : '记录';
+    } else {
+      base.pain = { has: painVal > 0, level: painVal, location: painLocVal || null };
+      base.raw = painVal > 0 ? `疼痛·${painVal}分` : '记录';
+    }
+    if (medVal === 'taken') { base.medication.taken = true; base.medication.missed = false; }
+    else if (medVal === 'missed') { base.medication.missed = true; base.medication.taken = false; }
+    base.note = noteVal || base.raw;
+
+    saveQuickEntry(now, base);
+  } else {
+    // Edit existing entry
+    const updates = {
+      bleeding: { has: !!bleedVal, amount: bleedVal || null },
+      pain: { has: painVal > 0, level: painVal, location: painLocVal || null },
+      medication: { taken: medVal === 'taken', missed: medVal === 'missed' },
+      note: noteVal
+    };
+    updateEntry(id, updates);
+    refreshAll();
+    showToast('已更新 ✅');
+  }
+
+  closeModal();
+}
+
+function closeModal() {
+  document.getElementById('editModal').classList.remove('show');
+  window._quickType = null;
+  window._quickBase = null;
+  window._quickNow = null;
+}
+
+function confirmDelete(id) {
+  if (confirm('确定删除这条记录吗？')) {
+    deleteEntry(id);
+    refreshAll();
+    showToast('已删除');
+  }
+}
+
+function confirmClearData() {
+  if (confirm('⚠️ 确定清空所有数据吗？此操作不可恢复！\n\n建议先导出 JSON 备份。')) {
+    entries = [];
+    saveEntries(entries);
+    refreshAll();
+    showToast('数据已清空');
+  }
+}
+
+// ========== EXPORT ==========
+function exportCSV() {
+  const symLabels = { fatigue: '乏力', dizziness: '头晕', bloating: '浮肿', nausea: '恶心', headache: '头痛', gas: '腹胀', mood: '情绪不佳', insomnia: '失眠', breast_tenderness: '胸胀' };
+  const bleedLabels = { spotting: '点滴', light: '少量', medium: '中量', heavy: '大量' };
+  const painLocLabels = { abdomen: '小腹', back: '腰部', head: '头部', other: '其他' };
+
+  const header = '日期,时间,出血,出血量,疼痛(分),疼痛位置,症状,服药,漏服,备注\n';
+  const rows = entries.map(e => {
+    const bleed = e.bleeding.has ? '是' : '否';
+    const bleedAmt = e.bleeding.amount ? bleedLabels[e.bleeding.amount] || e.bleeding.amount : '';
+    const pain = e.pain.has ? e.pain.level : 0;
+    const painLoc = e.pain.location ? painLocLabels[e.pain.location] || e.pain.location : '';
+    const syms = (e.symptoms || []).map(s => symLabels[s] || s).join('、');
+    const med = e.medication.taken ? '是' : '否';
+    const missed = e.medication.missed ? '是' : '否';
+    const note = (e.note || '').replace(/"/g, '""');
+    return `${e.date},${e.time},"${bleed}","${bleedAmt}",${pain},"${painLoc}","${syms}","${med}","${missed}","${note}"`;
+  }).join('\n');
+
+  downloadFile('贝贝日记_导出.csv', '\uFEFF' + header + rows, 'text/csv;charset=utf-8');
+  showToast('CSV 已导出 📊');
+}
+
+function exportJSON() {
+  const data = JSON.stringify(entries, null, 2);
+  downloadFile('贝贝日记_备份.json', data, 'application/json');
+  showToast('JSON 已导出 📋');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error('格式错误');
+      const merged = [...data, ...entries];
+      // Deduplicate by id
+      const seen = new Set();
+      const deduped = merged.filter(e => {
+        if (seen.has(e.id)) return false;
+        seen.add(e.id);
+        return true;
+      });
+      entries = deduped;
+      saveEntries(entries);
+      refreshAll();
+      showToast(`已导入 ${data.length} 条记录 ✅`);
+    } catch(err) {
+      showToast('导入失败：文件格式不正确 ❌');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function downloadFile(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ========== UI HELPERS ==========
+function switchTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + tab).classList.add('active');
+
+  if (tab === 'review') {
+    renderReview();
+  } else if (tab === 'record') {
+    renderChat();
+  }
+}
+
+function refreshAll() {
+  renderChat();
+  if (document.getElementById('page-review').classList.contains('active')) {
+    renderReview();
+  }
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 2000);
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// ========== PWA MANIFEST ==========
+(function setupPWA() {
+  const manifest = {
+    name: '贝贝的身体日记',
+    short_name: '贝贝日记',
+    description: '记录身体变化，心中有数',
+    start_url: location.href,
+    display: 'standalone',
+    background_color: '#FAF7F2',
+    theme_color: '#FAF7F2',
+    icons: [{ src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌸</text></svg>", sizes: 'any', type: 'image/svg+xml' }]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = URL.createObjectURL(blob);
+  document.head.appendChild(link);
+})();
+
+// ========== PRELOAD HISTORICAL DATA ==========
+// Embedded historical records — auto-loaded on first open if localStorage is empty
+var PRELOAD_DATA = [{"id":"imp_20260122_00","timestamp":"2026-01-22T12:00:00","date":"2026-01-22","time":"12:00","bleeding":{"has":true,"amount":"light"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"2026年第一次月经结束","raw":"2026年第一次月经1月22日结束","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260428_00","timestamp":"2026-04-28T09:00:00","date":"2026-04-28","time":"09:00","bleeding":{"has":true,"amount":"light"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量少，颜色黑，些微血块","raw":"4月28日，量少颜色黑，些微血块","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260429_00","timestamp":"2026-04-29T09:00:00","date":"2026-04-29","time":"09:00","bleeding":{"has":true,"amount":"light"},"pain":{"has":true,"level":7,"location":"abdomen"},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"疼痛加重，使用了止疼栓","raw":"29日疼用了止疼栓","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260430_00","timestamp":"2026-04-30T09:00:00","date":"2026-04-30","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":true,"level":4,"location":"abdomen"},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"疼痛减轻，出血量增大","raw":"30号少疼量增大","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260501_00","timestamp":"2026-05-01T09:00:00","date":"2026-05-01","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":true,"level":8,"location":"abdomen"},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"疼感加重","raw":"5月1号疼感加重","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260502_00","timestamp":"2026-05-02T09:00:00","date":"2026-05-02","time":"09:00","bleeding":{"has":true,"amount":"heavy"},"pain":{"has":true,"level":7,"location":"abdomen"},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量增大，颜色变深红，少量血块","raw":"5月2号量增大，颜色变深红，少量血块","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260504_00","timestamp":"2026-05-04T09:00:00","date":"2026-05-04","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"不痛，量正常多，颜色正常红","raw":"5月4号不痛，量正常多，颜色正常红","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260504_20","timestamp":"2026-05-04T20:00:00","date":"2026-05-04","time":"20:00","bleeding":{"has":true,"amount":"light"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"晚上出血颜色偏浅","raw":"5月4号晚上偏浅","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260505_00","timestamp":"2026-05-05T09:00:00","date":"2026-05-05","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量正常颜色正常，不痛，偶尔有血块，没有结束的迹象","raw":"5月5号量正常颜色正常，不痛，偶尔有血块","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260506_00","timestamp":"2026-05-06T09:00:00","date":"2026-05-06","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量正常颜色正常，不痛，偶尔有血块，没有结束的迹象","raw":"5月6号量正常颜色正常，不痛","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260507_00","timestamp":"2026-05-07T09:00:00","date":"2026-05-07","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量正常颜色正常，不痛，偶尔有血块，没有结束的迹象","raw":"5月7号量正常颜色正常，不痛","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260508_00","timestamp":"2026-05-08T09:00:00","date":"2026-05-08","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量正常颜色正常，不痛，偶尔有血块，没有结束的迹象","raw":"5月8号量正常颜色正常，不痛","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260509_00","timestamp":"2026-05-09T09:00:00","date":"2026-05-09","time":"09:00","bleeding":{"has":true,"amount":"light"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量逐步减少","raw":"5月9号量逐步减少","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260510_00","timestamp":"2026-05-10T09:00:00","date":"2026-05-10","time":"09:00","bleeding":{"has":true,"amount":"light"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量逐步减少","raw":"5月10号量逐步减少","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260511_00","timestamp":"2026-05-11T09:00:00","date":"2026-05-11","time":"09:00","bleeding":{"has":true,"amount":"spotting"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量少，几乎快没了","raw":"5月11号量少，几乎快没了","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260512_00","timestamp":"2026-05-12T09:00:00","date":"2026-05-12","time":"09:00","bleeding":{"has":true,"amount":"spotting"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量少，几乎快没了","raw":"5月12号量少，几乎快没了","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260513_00","timestamp":"2026-05-13T09:00:00","date":"2026-05-13","time":"09:00","bleeding":{"has":true,"amount":"spotting"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量少，几乎快没了","raw":"5月13号量少，几乎快没了","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260514_00","timestamp":"2026-05-14T09:00:00","date":"2026-05-14","time":"09:00","bleeding":{"has":true,"amount":"spotting"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量少，几乎快没了","raw":"5月14号量少，几乎快没了","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260515_00","timestamp":"2026-05-15T09:00:00","date":"2026-05-15","time":"09:00","bleeding":{"has":true,"amount":"spotting"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"量少，几乎快没了","raw":"5月15号量少，几乎快没了","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260516_15","timestamp":"2026-05-16T15:00:00","date":"2026-05-16","time":"15:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"下午突然增多，需要用日用卫生巾","raw":"5月16号下午突然增多到用日用","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260517_00","timestamp":"2026-05-17T09:00:00","date":"2026-05-17","time":"09:00","bleeding":{"has":true,"amount":"medium"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"白天用日用卫生巾","raw":"5月17号白天日用","type":"import","createdAt":"2026-05-21T00:00:00.000Z"},{"id":"imp_20260517_20","timestamp":"2026-05-17T20:00:00","date":"2026-05-17","time":"20:00","bleeding":{"has":true,"amount":"heavy"},"pain":{"has":false,"level":0,"location":null},"symptoms":[],"medication":{"taken":false,"missed":false},"note":"晚上需要用夜用卫生巾，量偏大","raw":"5月17号晚用夜用","type":"import","createdAt":"2026-05-21T00:00:00.000Z"}];
+
+// ========== INIT ==========
+async function init() {
+  // Try server first, fall back to local + preload
+  const serverData = await loadFromServer();
+  if (!serverData || serverData.length === 0) {
+    const local = loadLocal();
+    if (local.length === 0 && PRELOAD_DATA.length > 0) {
+      entries = PRELOAD_DATA;
+      saveEntries(entries);
+    } else if (local.length > 0) {
+      entries = local;
+    }
+  }
+  startPolling();
+  refreshAll();
+}
+
+init();
+</script>
+</body>
+</html>
