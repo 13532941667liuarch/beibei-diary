@@ -399,9 +399,10 @@ body {
 <input type="file" id="importFile" accept=".json" onchange="importData(event)">
 
 <script>
-// ========== DATA MANAGER (with server sync) ==========
+// ========== DATA MANAGER (local-first, sync optional) ==========
 const STORAGE_KEY = 'health_diary_entries';
-const SYNC_API = 'https://2722193dde347504-183-95-63-39.serveousercontent.com/api/entries';
+// 同步服务地址。设 null 则纯本地模式（数据只存本机浏览器，靠导出备份）
+const SYNC_API = null;
 
 let entries = [];
 let _syncTimer = null;
@@ -415,10 +416,14 @@ function saveLocal(arr) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
 }
 
-// Fetch from server, merge with local, deduplicate
+// Fetch from server, merge with local, deduplicate (3s timeout, never block)
 async function loadFromServer() {
+  if (!SYNC_API) return null;
   try {
-    const resp = await fetch(SYNC_API);
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 3000);
+    const resp = await fetch(SYNC_API, { signal: ctrl.signal });
+    clearTimeout(to);
     const serverData = await resp.json();
     if (!Array.isArray(serverData) || serverData.length === 0) return null;
     const localData = loadLocal();
@@ -440,14 +445,18 @@ async function loadFromServer() {
 // Push current entries to server
 let _syncPending = false;
 async function syncToServer() {
-  if (_syncPending) return;
+  if (!SYNC_API || _syncPending) return;
   _syncPending = true;
   try {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 3000);
     const resp = await fetch(SYNC_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(entries)
+      body: JSON.stringify(entries),
+      signal: ctrl.signal
     });
+    clearTimeout(to);
     const result = await resp.json();
     if (result.ok) _lastServerHash = String(entries.length);
   } catch(e) { /* silent */ }
@@ -482,13 +491,17 @@ function deleteEntry(id) {
   saveEntries(entries);
 }
 
-// Poll server for remote changes every 5s (only if this tab is active)
+// Poll server for remote changes every 15s (only if sync enabled and tab active)
 let _pollTimer = null;
 function startPolling() {
+  if (!SYNC_API) return;
   _pollTimer = setInterval(async () => {
     if (document.hidden) return;
     try {
-      const resp = await fetch(SYNC_API, { cache: 'no-store' });
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 3000);
+      const resp = await fetch(SYNC_API, { cache: 'no-store', signal: ctrl.signal });
+      clearTimeout(to);
       const serverData = await resp.json();
       if (!Array.isArray(serverData)) return;
       const newHash = JSON.stringify(serverData.map(e => e.id).sort());
@@ -506,7 +519,7 @@ function startPolling() {
         refreshAll();
       }
     } catch(e) { /* silent */ }
-  }, 5000);
+  }, 15000);
 }
 
 document.addEventListener('visibilitychange', () => {
